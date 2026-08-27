@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OptiRoute Pro — Smart Multi-Stop Route Optimizer & TSP Solver</title>
+  <meta name="description" content="Free multi-stop route optimizer and traveling salesperson problem (TSP) solver powered by Leaflet, OpenStreetMap, and OSRM API. Optimize up to 20 locations with linear and round-trip routing." />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-dark">
+  <div class="app-layout">
+    <!-- Collapsible / Responsive Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <!-- Sidebar Header -->
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon">
+            <i class="fa-solid fa-route"></i>
+          </div>
+          <div class="brand-text">
+            <h1>OptiRoute <span class="badge-pro">PRO</span></h1>
+            <p>Smart TSP Multi-Stop Optimizer</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="themeToggleBtn" class="icon-btn" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
+            <i class="fa-solid fa-moon"></i>
+          </button>
+          <button id="sidebarCollapseBtn" class="icon-btn mobile-only" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Demo Presets Bar -->
+      <div class="presets-section">
+        <span class="section-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Quick Demos:</span>
+        <div class="preset-chips">
+          <button class="chip-btn" data-preset="manila">🏙️ Metro Manila</button>
+          <button class="chip-btn" data-preset="cebu">🏝️ Cebu City</button>
+          <button class="chip-btn" data-preset="davao">🦅 Davao</button>
+          <button class="chip-btn" data-preset="palawan">🌊 Palawan</button>
+        </div>
+      </div>
+
+      <!-- Optimization Settings Panel -->
+      <div class="settings-card glass-panel">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-sliders"></i> Optimization Rules</span>
+          <span class="badge-count" id="locationCounter">0 / 20 Stops</span>
+        </div>
+
+        <!-- Mode Toggle Switch (Sequential vs Round Trip) -->
+        <div class="trip-mode-selector">
+          <label class="mode-option" id="modeLinearLabel">
+            <input type="radio" name="tripMode" value="linear" checked />
+            <div class="mode-card">
+              <i class="fa-solid fa-arrow-right-long"></i>
+              <div class="mode-info">
+                <strong>Sequential / Linear</strong>
+                <span>Ends at final destination</span>
+              </div>
+            </div>
+          </label>
+
+          <label class="mode-option" id="modeRoundTripLabel">
+            <input type="radio" name="tripMode" value="roundtrip" />
+            <div class="mode-card">
+              <i class="fa-solid fa-arrows-rotate"></i>
+              <div class="mode-info">
+                <strong>Round Trip / Loop</strong>
+                <span>Returns to Starting Point</span>
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Additional Route Modifiers -->
+        <div class="options-grid">
+          <div class="option-field">
+            <label for="travelProfileSelect"><i class="fa-solid fa-motorcycle" id="vehicleIcon"></i> Vehicle</label>
+            <select id="travelProfileSelect" class="styled-select">
+              <option value="motorcycle" selected>Motorcycle / Scooter</option>
+              <option value="driving">Driving (Car/Van)</option>
+              <option value="cycling">Cycling (Bicycle)</option>
+              <option value="walking">Walking / Foot</option>
+            </select>
+          </div>
+          <div class="option-field">
+            <label for="unitToggleSelect"><i class="fa-solid fa-ruler-combined"></i> Unit</label>
+            <select id="unitToggleSelect" class="styled-select">
+              <option value="km" selected>Kilometers (km)</option>
+              <option value="mi">Miles (mi)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="action-buttons-group">
+        <button id="optimizeRouteBtn" class="btn btn-primary btn-glow">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Optimize Route</span>
+        </button>
+        <button id="addStopBtn" class="btn btn-secondary" title="Add another destination stop">
+          <i class="fa-solid fa-plus"></i>
+          <span>Add Stop</span>
+        </button>
+        <button id="clearAllBtn" class="btn btn-ghost" title="Clear all locations">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+
+      <!-- Map Pin Drop Mode Notice -->
+      <div class="map-drop-notice" id="dropModeIndicator">
+        <div class="pulse-dot"></div>
+        <span><strong>Tip:</strong> Click anywhere on the map to add or pin a location!</span>
+      </div>
+
+      <!-- Locations List Container -->
+      <div class="locations-section">
+        <div class="section-subhead">
+          <span><i class="fa-solid fa-location-dot"></i> Itinerary Stops (1 Start + Max 19 Dest)</span>
+          <button id="reverseOrderBtn" class="text-link-btn" title="Reverse stops order">
+            <i class="fa-solid fa-arrow-down-up-across-line"></i> Reverse
+          </button>
+        </div>
+
+        <div class="locations-list" id="locationsList">
+          <!-- Dynamic Waypoint Cards Rendered by app.js -->
+        </div>
+      </div>
+
+      <!-- Summary / Results Section (Shown after Optimization) -->
+      <div class="results-section glass-panel" id="resultsSection" style="display: none;">
+        <div class="results-header">
+          <div class="results-title">
+            <i class="fa-solid fa-circle-check text-emerald"></i>
+            <span>Route Optimized!</span>
+          </div>
+          <span class="time-stamp" id="optimizationTimestamp">Just now</span>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-icon distance-icon"><i class="fa-solid fa-road"></i></div>
+            <div class="metric-data">
+              <span class="metric-label">Total Distance</span>
+              <span class="metric-value" id="summaryDistance">0 km</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-icon time-icon"><i class="fa-solid fa-clock"></i></div>
+            <div class="metric-data">
+              <span class="metric-label">Est. Duration</span>
+              <span class="metric-value" id="summaryDuration">0 min</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-icon stops-icon"><i class="fa-solid fa-flag-checkered"></i></div>
+            <div class="metric-data">
+              <span class="metric-label">Optimized Stops</span>
+              <span class="metric-value" id="summaryStopsCount">0</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-icon efficiency-icon"><i class="fa-solid fa-leaf"></i></div>
+            <div class="metric-data">
+              <span class="metric-label">Savings</span>
+              <span class="metric-value text-emerald" id="summarySavings">Optimal</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optimized Re-Ordered Stop Sequence Accordion -->
+        <div class="ordered-sequence-container">
+          <div class="sequence-header">
+            <span><i class="fa-solid fa-list-ol"></i> Optimized Visiting Order</span>
+          </div>
+          <div class="ordered-sequence-list" id="orderedSequenceList">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Export & Sharing Actions -->
+        <div class="export-actions-grid">
+          <button id="exportGoogleMapsBtn" class="export-btn gmaps-btn" title="Open multi-stop itinerary in Google Maps">
+            <i class="fa-brands fa-google"></i> Google Maps
+          </button>
+          <button id="exportGpxBtn" class="export-btn" title="Download GPS GPX Route File">
+            <i class="fa-solid fa-file-arrow-down"></i> GPX File
+          </button>
+          <button id="copyItineraryBtn" class="export-btn" title="Copy text summary to clipboard">
+            <i class="fa-solid fa-copy"></i> Copy Text
+          </button>
+          <button id="printRouteBtn" class="export-btn" title="Print itinerary manifest">
+            <i class="fa-solid fa-print"></i> Print
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Map View Container -->
+    <main class="map-wrapper">
+      <!-- Floating Top Map Bar -->
+      <div class="map-floating-bar">
+        <button id="mobileSidebarToggle" class="floating-btn" title="Open Stops Panel">
+          <i class="fa-solid fa-bars"></i>
+          <span class="btn-text">Stops & Rules</span>
+          <span class="floating-badge" id="floatingStopBadge">0</span>
+        </button>
+
+        <div class="map-status-pill" id="mapStatusPill">
+          <i class="fa-solid fa-map-pin text-primary"></i>
+          <span id="mapStatusText">Ready • Drop pins or enter addresses to begin</span>
+        </div>
+
+        <div class="map-quick-tools">
+          <button id="fitBoundsBtn" class="floating-icon-btn" title="Fit all markers in view">
+            <i class="fa-solid fa-expand"></i>
+          </button>
+          <button id="locateMeBtn" class="floating-icon-btn" title="Set my current location as Start">
+            <i class="fa-solid fa-crosshairs"></i>
+          </button>
+          <div class="layer-dropdown-container">
+            <button id="mapLayerToggleBtn" class="floating-icon-btn" title="Change Base Map Style">
+              <i class="fa-solid fa-layer-group"></i>
+            </button>
+            <div class="layer-menu" id="layerMenu">
+              <div class="layer-menu-title">Map Style</div>
+              <button class="layer-option active" data-layer="googleStreets">
+                <i class="fa-brands fa-google"></i> Google Maps Standard
+              </button>
+              <button class="layer-option" data-layer="googleHybrid">
+                <i class="fa-solid fa-satellite"></i> Google Satellite Hybrid
+              </button>
+              <button class="layer-option" data-layer="googleTerrain">
+                <i class="fa-solid fa-mountain-sun"></i> Google Terrain
+              </button>
+              <button class="layer-option" data-layer="dark">
+                <i class="fa-solid fa-moon"></i> Dark Canvas
+              </button>
+              <button class="layer-option" data-layer="osm">
+                <i class="fa-solid fa-globe"></i> OpenStreetMap
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Leaflet Map Container -->
+      <div id="map"></div>
+
+      <!-- Quick Floating Optimization Button for Mobile / Instant Access -->
+      <button id="floatingOptimizeBtn" class="floating-optimize-cta" title="Calculate Optimized Route">
+        <i class="fa-solid fa-bolt"></i>
+        <span>Optimize</span>
+      </button>
+    </main>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
